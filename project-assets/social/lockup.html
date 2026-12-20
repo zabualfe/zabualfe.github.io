@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html>
+<head>
+<link href="https://fonts.googleapis.com/css2?family=Anybody:wght@900&display=block" rel="stylesheet" />
+<style>html,body{margin:0;background:#000}canvas{display:block}</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<script>
+// Poster-style name lockup: two rows of the same width and height, letters
+// packed nearly edge to edge, each stretched by its own amount (a frozen wave).
+const q = new URLSearchParams(location.search);
+const W = +q.get("w"), H = +q.get("h"), DPR = 2;
+const BW = +q.get("bw"), BH = +q.get("bh"); // block size
+const rows = [
+  { word: "ZAYD", weights: [0.85, 1.3, 0.72, 1.5] },
+  { word: "ABUALFELLAT", weights: [0.7, 0.95, 1.3, 1.7, 1.3, 0.9, 0.72, 0.66, 0.8, 1.15, 1.35] },
+];
+const c = document.getElementById("c");
+c.width = W * DPR; c.height = H * DPR; c.style.width = W + "px"; c.style.height = H + "px";
+const x = c.getContext("2d");
+x.scale(DPR, DPR);
+
+document.fonts.load("900 100px Anybody").then(() => {
+  const g = x.createRadialGradient(W / 2, H / 2, 0, W / 2, H / 2, Math.hypot(W, H) / 2);
+  g.addColorStop(0, "#f0fbff"); g.addColorStop(0.55, "#d6ecff"); g.addColorStop(1, "#a8d2ff");
+  x.fillStyle = g; x.fillRect(0, 0, W, H);
+
+  const gap = BW * 0.006, lineGap = BH * 0.022;
+  const rowH = (BH - lineGap) / 2;
+  x.font = "900 100px Anybody";
+  const cap = x.measureText("H").actualBoundingBoxAscent / 100;
+  const fs = rowH / cap;
+  x.font = `900 ${fs}px Anybody`;
+  x.fillStyle = "#0b0d1a";
+  const left = (W - BW) / 2, top = (H - BH) / 2;
+
+  rows.forEach((r, ri) => {
+    const ms = [...r.word].map((ch) => x.measureText(ch));
+    const want = ms.map((m, i) => (m.actualBoundingBoxLeft + m.actualBoundingBoxRight) * r.weights[i]);
+    const k = (BW - gap * (ms.length - 1)) / want.reduce((a, b) => a + b, 0);
+    const base = top + ri * (rowH + lineGap) + rowH;
+    let cx = left;
+    [...r.word].forEach((ch, i) => {
+      const m = ms[i], ink = m.actualBoundingBoxLeft + m.actualBoundingBoxRight;
+      const w = want[i] * k, sx = w / ink;
+      x.save(); x.translate(cx + m.actualBoundingBoxLeft * sx, base); x.scale(sx, 1);
+      x.fillText(ch, 0, 0); x.restore();
+      cx += w + gap;
+    });
+  });
+  document.body.dataset.done = "1";
+});
+</script>
+</body>
+</html>
